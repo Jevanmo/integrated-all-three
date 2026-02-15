@@ -1,18 +1,17 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo } from "react";
 import { jobs, uniqueLocations, uniqueModes, uniqueExperience, uniqueSources, type Job } from "@/data/jobs";
 import { JobCard } from "@/components/jobs/JobCard";
 import { JobModal } from "@/components/jobs/JobModal";
 import { JobFilters } from "@/components/jobs/JobFilters";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
 import { loadPreferences, hasPreferences } from "@/lib/preferences";
+import type { SortOption } from "@/types/filters";
 import { computeMatchScore } from "@/lib/matchScore";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { AlertCircle, Settings } from "lucide-react";
+import { AlertCircle, Settings as SettingsIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-
-export type SortOption = "latest" | "oldest" | "match" | "salary-high";
 
 const extractSalaryNum = (s: string): number => {
   const match = s.match(/(\d+)/);
@@ -90,7 +89,7 @@ const Dashboard = () => {
             </p>
             <Link to="/settings">
               <Button variant="outline" size="sm" className="mt-3">
-                <Settings className="h-4 w-4 mr-1" />
+                <SettingsIcon className="h-4 w-4 mr-1" />
                 Go to Settings
               </Button>
             </Link>
