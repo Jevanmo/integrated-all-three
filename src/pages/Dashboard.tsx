@@ -1,17 +1,20 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { jobs, uniqueLocations, uniqueModes, uniqueExperience, uniqueSources, type Job } from "@/data/jobs";
 import { JobCard } from "@/components/jobs/JobCard";
 import { JobModal } from "@/components/jobs/JobModal";
 import { JobFilters } from "@/components/jobs/JobFilters";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
+import { useJobStatus, type JobStatus, JOB_STATUSES } from "@/hooks/useJobStatus";
 import { loadPreferences, hasPreferences } from "@/lib/preferences";
 import type { SortOption } from "@/types/filters";
 import { computeMatchScore } from "@/lib/matchScore";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertCircle, Settings as SettingsIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 const extractSalaryNum = (s: string): number => {
   const match = s.match(/(\d+)/);
@@ -24,13 +27,23 @@ const Dashboard = () => {
   const [mode, setMode] = useState("all");
   const [experience, setExperience] = useState("all");
   const [source, setSource] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [sort, setSort] = useState<SortOption>("latest");
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [showOnlyMatches, setShowOnlyMatches] = useState(false);
   const { savedIds, toggleSave } = useSavedJobs();
+  const { getStatus, setStatus } = useJobStatus();
+  const { toast } = useToast();
 
   const prefs = useMemo(() => loadPreferences(), []);
   const prefsExist = hasPreferences();
+
+  const handleStatusChange = useCallback((jobId: string, status: JobStatus) => {
+    setStatus(jobId, status);
+    if (status !== "Not Applied") {
+      toast({ title: `Status updated: ${status}` });
+    }
+  }, [setStatus, toast]);
 
   const scoredJobs = useMemo(() => {
     return jobs.map((job) => ({
@@ -58,6 +71,7 @@ const Dashboard = () => {
     if (mode !== "all") result = result.filter((j) => j.mode === mode);
     if (experience !== "all") result = result.filter((j) => j.experience === experience);
     if (source !== "all") result = result.filter((j) => j.source === source);
+    if (statusFilter !== "all") result = result.filter((j) => getStatus(j.id) === statusFilter);
 
     result.sort((a, b) => {
       if (sort === "latest") return a.postedDaysAgo - b.postedDaysAgo;
@@ -68,7 +82,7 @@ const Dashboard = () => {
     });
 
     return result;
-  }, [scoredJobs, search, location, mode, experience, source, sort, showOnlyMatches, prefs]);
+  }, [scoredJobs, search, location, mode, experience, source, sort, showOnlyMatches, prefs, statusFilter, getStatus]);
 
   return (
     <div className="px-6 py-10 md:py-16 max-w-5xl mx-auto">
@@ -116,18 +130,32 @@ const Dashboard = () => {
         onSortChange={setSort}
       />
 
-      {prefsExist && (
-        <div className="mt-4 flex items-center gap-3">
-          <Switch
-            id="match-toggle"
-            checked={showOnlyMatches}
-            onCheckedChange={setShowOnlyMatches}
-          />
-          <Label htmlFor="match-toggle" className="text-sm font-normal cursor-pointer">
-            Show only jobs above my threshold ({prefs?.minMatchScore ?? 40}%)
-          </Label>
-        </div>
-      )}
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        {prefsExist && (
+          <div className="flex items-center gap-3">
+            <Switch
+              id="match-toggle"
+              checked={showOnlyMatches}
+              onCheckedChange={setShowOnlyMatches}
+            />
+            <Label htmlFor="match-toggle" className="text-sm font-normal cursor-pointer">
+              Show only jobs above my threshold ({prefs?.minMatchScore ?? 40}%)
+            </Label>
+          </div>
+        )}
+
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[150px]">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent className="bg-popover z-50">
+            <SelectItem value="all">All Statuses</SelectItem>
+            {JOB_STATUSES.map((s) => (
+              <SelectItem key={s} value={s}>{s}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <div className="mt-6 grid gap-4">
         {filtered.map((job) => (
@@ -136,8 +164,10 @@ const Dashboard = () => {
             job={job}
             matchScore={prefsExist ? job.matchScore : undefined}
             isSaved={savedIds.has(job.id)}
+            status={getStatus(job.id)}
             onView={() => setSelectedJob(job)}
             onToggleSave={() => toggleSave(job.id)}
+            onStatusChange={(s) => handleStatusChange(job.id, s)}
           />
         ))}
         {filtered.length === 0 && (

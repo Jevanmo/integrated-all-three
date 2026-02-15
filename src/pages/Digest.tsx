@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { useJobStatus } from "@/hooks/useJobStatus";
 
 interface DigestEntry {
   job: Job;
@@ -72,6 +73,7 @@ function buildDigestText(entries: DigestEntry[], dateStr: string): string {
 }
 
 const Digest = () => {
+  const { log: statusLog } = useJobStatus();
   const today = useMemo(() => new Date(), []);
   const dateStr = format(today, "MMMM d, yyyy");
   const { toast } = useToast();
@@ -225,6 +227,37 @@ const Digest = () => {
               Create Email Draft
             </Button>
           </div>
+
+          {/* Recent Status Updates */}
+          {statusLog.length > 0 && (
+            <Card className="mt-8 mx-auto max-w-2xl bg-card border-border overflow-hidden">
+              <div className="border-b border-border px-6 py-5">
+                <h2 className="font-serif text-xl font-semibold text-foreground">Recent Status Updates</h2>
+              </div>
+              <div className="divide-y divide-border">
+                {statusLog.slice(0, 10).map((entry, idx) => {
+                  const job = jobs.find((j) => j.id === entry.jobId);
+                  if (!job) return null;
+                  const statusColor =
+                    entry.status === "Applied" ? "bg-blue-600 text-white border-blue-600" :
+                    entry.status === "Selected" ? "bg-green-600 text-white border-green-600" :
+                    entry.status === "Rejected" ? "bg-destructive text-destructive-foreground" : "";
+                  return (
+                    <div key={`${entry.jobId}-${idx}`} className="flex items-center justify-between gap-4 px-6 py-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-foreground truncate">{job.title}</p>
+                        <p className="text-xs text-muted-foreground">{job.company}</p>
+                      </div>
+                      <Badge className={`text-xs shrink-0 ${statusColor}`}>{entry.status}</Badge>
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {format(new Date(entry.date), "MMM d, h:mm a")}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
 
           <p className="mt-8 text-center text-xs text-muted-foreground/60">
             Demo Mode: Daily 9AM trigger simulated manually.
