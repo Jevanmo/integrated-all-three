@@ -1,12 +1,12 @@
 import { Outlet, NavLink, useLocation } from "react-router-dom";
-import { LayoutDashboard, BookOpen, ClipboardCheck, FolderOpen, User } from "lucide-react";
+import { LayoutDashboard, Search, History, FileText, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-  { label: "Practice", to: "/dashboard/practice", icon: BookOpen },
-  { label: "Assessments", to: "/dashboard/assessments", icon: ClipboardCheck },
-  { label: "Resources", to: "/dashboard/resources", icon: FolderOpen },
+  { label: "Analyze JD", to: "/dashboard/practice", icon: Search },
+  { label: "History", to: "/dashboard/assessments", icon: History },
+  { label: "Results", to: "/dashboard/resources", icon: FileText },
   { label: "Profile", to: "/dashboard/profile", icon: User },
 ];
 
