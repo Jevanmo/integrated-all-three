@@ -12,33 +12,9 @@ export default {
         "2xl": "1400px",
       },
     },
-    spacing: {
-      "0": "0px",
-      "1": "4px",
-      "2": "8px",
-      "3": "12px",
-      "4": "16px",
-      "5": "20px",
-      "6": "24px",
-      "8": "32px",
-      "10": "40px",
-      "12": "48px",
-      "16": "64px",
-      "20": "80px",
-      "24": "96px",
-      "px": "1px",
-    },
     extend: {
       fontFamily: {
-        serif: ["Lora", "Georgia", "serif"],
         sans: ["Inter", "system-ui", "sans-serif"],
-      },
-      fontSize: {
-        "body": ["16px", { lineHeight: "1.7" }],
-        "body-lg": ["18px", { lineHeight: "1.8" }],
-      },
-      maxWidth: {
-        "prose": "720px",
       },
       colors: {
         border: "hsl(var(--border))",
