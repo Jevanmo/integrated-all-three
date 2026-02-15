@@ -3,13 +3,24 @@ import { jobs, type Job } from "@/data/jobs";
 import { JobCard } from "@/components/jobs/JobCard";
 import { JobModal } from "@/components/jobs/JobModal";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
+import { useJobStatus, type JobStatus } from "@/hooks/useJobStatus";
 import { Bookmark } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 const Saved = () => {
   const { savedIds, toggleSave } = useSavedJobs();
+  const { getStatus, setStatus } = useJobStatus();
+  const { toast } = useToast();
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
   const savedJobs = jobs.filter((j) => savedIds.has(j.id));
+
+  const handleStatusChange = (jobId: string, status: JobStatus) => {
+    setStatus(jobId, status);
+    if (status !== "Not Applied") {
+      toast({ title: `Status updated: ${status}` });
+    }
+  };
 
   return (
     <div className="px-6 py-10 md:py-16 max-w-5xl mx-auto">
@@ -26,8 +37,10 @@ const Saved = () => {
             key={job.id}
             job={job}
             isSaved={true}
+            status={getStatus(job.id)}
             onView={() => setSelectedJob(job)}
             onToggleSave={() => toggleSave(job.id)}
+            onStatusChange={(s) => handleStatusChange(job.id, s)}
           />
         ))}
 
