@@ -3,9 +3,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MapPin, Clock, Bookmark, BookmarkCheck, ExternalLink, Eye } from "lucide-react";
+import { getScoreVariant } from "@/lib/matchScore";
+import React from "react";
 
 interface JobCardProps {
   job: Job;
+  matchScore?: number;
   isSaved: boolean;
   onView: () => void;
   onToggleSave: () => void;
@@ -19,16 +22,13 @@ function postedLabel(days: number): string {
 
 const sourceBadgeVariant = (source: Job["source"]) => {
   switch (source) {
-    case "LinkedIn":
-      return "default" as const;
-    case "Naukri":
-      return "secondary" as const;
-    case "Indeed":
-      return "outline" as const;
+    case "LinkedIn": return "default" as const;
+    case "Naukri": return "secondary" as const;
+    case "Indeed": return "outline" as const;
   }
 };
 
-const JobCard: React.FC<JobCardProps> = ({ job, isSaved, onView, onToggleSave }) => {
+const JobCard: React.FC<JobCardProps> = React.memo(({ job, matchScore, isSaved, onView, onToggleSave }) => {
   return (
     <Card className="p-5 md:p-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -40,6 +40,11 @@ const JobCard: React.FC<JobCardProps> = ({ job, isSaved, onView, onToggleSave })
             <Badge variant={sourceBadgeVariant(job.source)} className="text-xs">
               {job.source}
             </Badge>
+            {matchScore !== undefined && (
+              <Badge variant={getScoreVariant(matchScore)} className="text-xs tabular-nums">
+                {matchScore}% match
+              </Badge>
+            )}
           </div>
 
           <p className="mt-1 text-sm font-medium text-foreground/80">{job.company}</p>
@@ -68,11 +73,7 @@ const JobCard: React.FC<JobCardProps> = ({ job, isSaved, onView, onToggleSave })
             size="sm"
             onClick={onToggleSave}
           >
-            {isSaved ? (
-              <BookmarkCheck className="h-4 w-4 mr-1" />
-            ) : (
-              <Bookmark className="h-4 w-4 mr-1" />
-            )}
+            {isSaved ? <BookmarkCheck className="h-4 w-4 mr-1" /> : <Bookmark className="h-4 w-4 mr-1" />}
             {isSaved ? "Saved" : "Save"}
           </Button>
           <Button
@@ -87,6 +88,8 @@ const JobCard: React.FC<JobCardProps> = ({ job, isSaved, onView, onToggleSave })
       </div>
     </Card>
   );
-};
+});
+
+JobCard.displayName = "JobCard";
 
 export { JobCard };
