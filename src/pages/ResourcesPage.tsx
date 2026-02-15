@@ -2,8 +2,11 @@ import { useLocation } from "react-router-dom";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { getAnalysisById, type AnalysisEntry } from "@/lib/analysis";
-import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { getAnalysisById, updateAnalysis, type AnalysisEntry } from "@/lib/analysis";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { Copy, Download, ArrowRight } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 /* ── Readiness Circle ──────────────────────────── */
 
@@ -19,7 +22,7 @@ const ReadinessCircle = ({ score }: { score: number }) => {
           cx="75" cy="75" r={r} fill="none"
           stroke="hsl(var(--primary))" strokeWidth={10} strokeLinecap="round"
           strokeDasharray={circ} strokeDashoffset={offset}
-          className="transition-all duration-700"
+          className="transition-all duration-500"
         />
       </svg>
       <div className="absolute flex flex-col items-center">
@@ -30,26 +33,108 @@ const ReadinessCircle = ({ score }: { score: number }) => {
   );
 };
 
+/* ── Helpers ────────────────────────────────────── */
+
+function computeLiveScore(baseScore: number, confidenceMap: Record<string, "know" | "practice">): number {
+  let delta = 0;
+  for (const val of Object.values(confidenceMap)) {
+    delta += val === "know" ? 2 : -2;
+  }
+  return Math.max(0, Math.min(100, baseScore + delta));
+}
+
+function formatPlanText(entry: AnalysisEntry): string {
+  return entry.plan.map((d) => `${d.day}: ${d.focus}\n${d.tasks.map((t) => `  • ${t}`).join("\n")}`).join("\n\n");
+}
+
+function formatChecklistText(entry: AnalysisEntry): string {
+  return entry.checklist.map((r) => `${r.round}: ${r.title}\n${r.items.map((i) => `  □ ${i}`).join("\n")}`).join("\n\n");
+}
+
+function formatQuestionsText(entry: AnalysisEntry): string {
+  return entry.questions.map((q, i) => `${i + 1}. ${q}`).join("\n");
+}
+
+function formatFullExport(entry: AnalysisEntry, liveScore: number): string {
+  const header = `Placement Readiness Analysis\n${"=".repeat(40)}\nCompany: ${entry.company}\nRole: ${entry.role}\nReadiness Score: ${liveScore}/100\nDate: ${new Date(entry.createdAt).toLocaleDateString()}\n`;
+  const skills = `\nKey Skills Extracted\n${"-".repeat(30)}\n${entry.extractedSkills.map((c) => `${c.category}: ${c.skills.join(", ")}`).join("\n")}\n`;
+  const plan = `\n7-Day Preparation Plan\n${"-".repeat(30)}\n${formatPlanText(entry)}\n`;
+  const checklist = `\nRound-wise Checklist\n${"-".repeat(30)}\n${formatChecklistText(entry)}\n`;
+  const questions = `\n10 Likely Interview Questions\n${"-".repeat(30)}\n${formatQuestionsText(entry)}\n`;
+  return header + skills + plan + checklist + questions;
+}
+
 /* ── Page ───────────────────────────────────────── */
 
 const ResourcesPage = () => {
   const location = useLocation();
+  const { toast } = useToast();
   const [entry, setEntry] = useState<AnalysisEntry | null>(null);
+  const [confidenceMap, setConfidenceMap] = useState<Record<string, "know" | "practice">>({});
 
   useEffect(() => {
     const stateId = (location.state as { analysisId?: string })?.analysisId;
     if (stateId) {
       const found = getAnalysisById(stateId);
-      if (found) setEntry(found);
+      if (found) {
+        setEntry(found);
+        setConfidenceMap(found.skillConfidenceMap || {});
+      }
     }
   }, [location.state]);
+
+  const liveScore = useMemo(() => {
+    if (!entry) return 0;
+    return computeLiveScore(entry.readinessScore, confidenceMap);
+  }, [entry, confidenceMap]);
+
+  const persistConfidence = useCallback(
+    (newMap: Record<string, "know" | "practice">) => {
+      if (!entry) return;
+      const updated = { ...entry, skillConfidenceMap: newMap, readinessScore: entry.readinessScore };
+      updateAnalysis(updated);
+    },
+    [entry]
+  );
+
+  const toggleSkill = (skill: string) => {
+    setConfidenceMap((prev) => {
+      const next = { ...prev, [skill]: prev[skill] === "know" ? "practice" as const : "know" as const };
+      persistConfidence(next);
+      return next;
+    });
+  };
+
+  const copyToClipboard = async (text: string, label: string) => {
+    await navigator.clipboard.writeText(text);
+    toast({ title: "Copied", description: `${label} copied to clipboard.` });
+  };
+
+  const downloadTxt = () => {
+    if (!entry) return;
+    const text = formatFullExport(entry, liveScore);
+    const blob = new Blob([text], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${entry.company}-${entry.role}-prep.txt`.replace(/\s+/g, "-").toLowerCase();
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const weakSkills = useMemo(() => {
+    return Object.entries(confidenceMap)
+      .filter(([, v]) => v === "practice")
+      .map(([k]) => k)
+      .slice(0, 3);
+  }, [confidenceMap]);
 
   if (!entry) {
     return (
       <div>
         <h1 className="text-2xl font-semibold text-foreground mb-1">Analysis Results</h1>
         <p className="text-muted-foreground">
-          No analysis selected. Go to <span className="text-primary font-medium">Practice</span> to analyze a job description, or select one from <span className="text-primary font-medium">Assessments</span> (History).
+          No analysis selected. Go to <span className="text-primary font-medium">Analyze JD</span> to analyze a job description, or select one from <span className="text-primary font-medium">History</span>.
         </p>
       </div>
     );
@@ -57,6 +142,7 @@ const ResourcesPage = () => {
 
   return (
     <div>
+      {/* Header with live score */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-semibold text-foreground">{entry.company} — {entry.role}</h1>
@@ -64,24 +150,56 @@ const ResourcesPage = () => {
             Analyzed on {new Date(entry.createdAt).toLocaleDateString()}
           </p>
         </div>
-        <ReadinessCircle score={entry.readinessScore} />
+        <ReadinessCircle score={liveScore} />
+      </div>
+
+      {/* Export bar */}
+      <div className="flex flex-wrap gap-2 mb-6">
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => copyToClipboard(formatPlanText(entry), "7-day plan")}>
+          <Copy className="h-3.5 w-3.5" /> Copy 7-day plan
+        </Button>
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => copyToClipboard(formatChecklistText(entry), "Round checklist")}>
+          <Copy className="h-3.5 w-3.5" /> Copy round checklist
+        </Button>
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => copyToClipboard(formatQuestionsText(entry), "10 questions")}>
+          <Copy className="h-3.5 w-3.5" /> Copy 10 questions
+        </Button>
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={downloadTxt}>
+          <Download className="h-3.5 w-3.5" /> Download as TXT
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Key Skills */}
+        {/* Key Skills with toggles */}
         <Card>
           <CardHeader><CardTitle>Key Skills Extracted</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             {entry.extractedSkills.map((cat) => (
               <div key={cat.category}>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{cat.category}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {cat.skills.map((s) => (
-                    <Badge key={s} variant="outline" className="text-xs">{s}</Badge>
-                  ))}
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">{cat.category}</p>
+                <div className="flex flex-wrap gap-2">
+                  {cat.skills.map((s) => {
+                    const isKnown = confidenceMap[s] === "know";
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => toggleSkill(s)}
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                          isKnown
+                            ? "border-success/40 bg-success/10 text-success"
+                            : "border-warning/40 bg-warning/10 text-warning"
+                        }`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${isKnown ? "bg-success" : "bg-warning"}`} />
+                        {s}
+                        <span className="text-[10px] opacity-70">{isKnown ? "I know" : "Need practice"}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))}
+            <p className="text-xs text-muted-foreground">Click a skill to toggle between "I know" and "Need practice". Your score updates live.</p>
           </CardContent>
         </Card>
 
@@ -140,6 +258,34 @@ const ResourcesPage = () => {
                 </li>
               ))}
             </ol>
+          </CardContent>
+        </Card>
+
+        {/* Action Next */}
+        <Card className="lg:col-span-2 border-primary/20">
+          <CardHeader><CardTitle>Action Next</CardTitle></CardHeader>
+          <CardContent>
+            {weakSkills.length > 0 ? (
+              <div className="space-y-3">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-2">Top skills that need practice:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {weakSkills.map((s) => (
+                      <Badge key={s} variant="outline" className="border-warning/40 text-warning">{s}</Badge>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 pt-2">
+                  <ArrowRight className="h-4 w-4 text-primary" />
+                  <p className="text-sm font-medium text-foreground">Start Day 1 plan now.</p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <ArrowRight className="h-4 w-4 text-success" />
+                <p className="text-sm font-medium text-foreground">All skills confident — review your plan and stay sharp.</p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -28,6 +28,7 @@ export interface AnalysisEntry {
   checklist: ChecklistRound[];
   questions: string[];
   readinessScore: number;
+  skillConfidenceMap: Record<string, "know" | "practice">;
 }
 
 /* ── Keyword map ───────────────────────────────── */
@@ -257,6 +258,15 @@ export function saveAnalysis(entry: AnalysisEntry): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
 }
 
+export function updateAnalysis(entry: AnalysisEntry): void {
+  const history = getHistory();
+  const idx = history.findIndex((e) => e.id === entry.id);
+  if (idx !== -1) {
+    history[idx] = entry;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+  }
+}
+
 export function getHistory(): AnalysisEntry[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -283,6 +293,14 @@ export function runAnalysis(company: string, role: string, jdText: string): Anal
   const plan = generatePlan(extractedSkills);
   const questions = generateQuestions(extractedSkills);
 
+  // Build default confidence map — all "practice"
+  const skillConfidenceMap: Record<string, "know" | "practice"> = {};
+  for (const cat of extractedSkills) {
+    for (const s of cat.skills) {
+      skillConfidenceMap[s] = "practice";
+    }
+  }
+
   const entry: AnalysisEntry = {
     id: generateId(),
     createdAt: new Date().toISOString(),
@@ -294,6 +312,7 @@ export function runAnalysis(company: string, role: string, jdText: string): Anal
     checklist,
     questions,
     readinessScore,
+    skillConfidenceMap,
   };
 
   saveAnalysis(entry);
