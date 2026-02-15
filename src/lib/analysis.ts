@@ -1,5 +1,7 @@
 /* ── Skill Extraction & Analysis Engine ─────────────────────── */
 
+import { generateCompanyIntel } from "./companyIntel";
+
 export interface SkillCategory {
   category: string;
   skills: string[];
@@ -29,6 +31,7 @@ export interface AnalysisEntry {
   questions: string[];
   readinessScore: number;
   skillConfidenceMap: Record<string, "know" | "practice">;
+  companyIntel?: import("./companyIntel").CompanyIntel;
 }
 
 /* ── Keyword map ───────────────────────────────── */
@@ -292,6 +295,7 @@ export function runAnalysis(company: string, role: string, jdText: string): Anal
   const checklist = generateChecklist(extractedSkills);
   const plan = generatePlan(extractedSkills);
   const questions = generateQuestions(extractedSkills);
+  const companyIntel = generateCompanyIntel(company, jdText, extractedSkills);
 
   // Build default confidence map — all "practice"
   const skillConfidenceMap: Record<string, "know" | "practice"> = {};
@@ -313,6 +317,7 @@ export function runAnalysis(company: string, role: string, jdText: string): Anal
     questions,
     readinessScore,
     skillConfidenceMap,
+    companyIntel,
   };
 
   saveAnalysis(entry);

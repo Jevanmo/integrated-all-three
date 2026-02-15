@@ -4,8 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { getAnalysisById, updateAnalysis, type AnalysisEntry } from "@/lib/analysis";
+import { generateCompanyIntel, type CompanyIntel } from "@/lib/companyIntel";
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Copy, Download, ArrowRight } from "lucide-react";
+import { Copy, Download, ArrowRight, Building2, Users, Briefcase, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 /* ── Readiness Circle ──────────────────────────── */
@@ -87,6 +88,13 @@ const ResourcesPage = () => {
     if (!entry) return 0;
     return computeLiveScore(entry.readinessScore, confidenceMap);
   }, [entry, confidenceMap]);
+
+  const intel = useMemo(() => {
+    if (!entry) return null;
+    if (entry.companyIntel) return entry.companyIntel;
+    // Backfill for older entries without intel
+    return generateCompanyIntel(entry.company, entry.jdText, entry.extractedSkills);
+  }, [entry]);
 
   const persistConfidence = useCallback(
     (newMap: Record<string, "know" | "practice">) => {
@@ -170,6 +178,77 @@ const ResourcesPage = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Company Intel */}
+        {intel && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-primary" /> Company Intel
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Company</p>
+                  <p className="text-sm font-medium text-foreground">{intel.company}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Industry</p>
+                  <p className="text-sm font-medium text-foreground">{intel.industry}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Estimated Size</p>
+                  <div className="flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                    <p className="text-sm font-medium text-foreground">{intel.size}</p>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 flex items-center gap-1">
+                  <Briefcase className="h-3 w-3" /> Typical Hiring Focus
+                </p>
+                <p className="text-sm text-foreground leading-relaxed">{intel.hiringFocus}</p>
+              </div>
+              <div className="flex items-center gap-1.5 pt-1 border-t border-border">
+                <Info className="h-3 w-3 text-muted-foreground shrink-0" />
+                <p className="text-[11px] text-muted-foreground">Demo Mode: Company intel generated heuristically.</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Round Mapping Timeline */}
+        {intel && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Expected Round Flow</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="relative pl-6">
+                {/* Vertical line */}
+                <div className="absolute left-[9px] top-1 bottom-1 w-px bg-border" />
+                <div className="space-y-5">
+                  {intel.rounds.map((r, i) => (
+                    <div key={r.round} className="relative">
+                      {/* Dot */}
+                      <div className={`absolute -left-6 top-0.5 h-[18px] w-[18px] rounded-full border-2 border-primary flex items-center justify-center ${
+                        i === 0 ? "bg-primary" : "bg-card"
+                      }`}>
+                        <span className={`text-[9px] font-bold ${i === 0 ? "text-primary-foreground" : "text-primary"}`}>{i + 1}</span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">{r.title}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{r.why}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Key Skills with toggles */}
         <Card>
           <CardHeader><CardTitle>Key Skills Extracted</CardTitle></CardHeader>
