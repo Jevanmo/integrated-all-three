@@ -91,12 +91,14 @@ const JobFilters: React.FC<JobFiltersProps> = ({
       </Select>
 
       <Select value={sort} onValueChange={(v) => onSortChange(v as SortOption)}>
-        <SelectTrigger className="w-full md:w-[130px]">
+        <SelectTrigger className="w-full md:w-[150px]">
           <SelectValue placeholder="Sort" />
         </SelectTrigger>
         <SelectContent className="bg-popover z-50">
           <SelectItem value="latest">Latest First</SelectItem>
           <SelectItem value="oldest">Oldest First</SelectItem>
+          <SelectItem value="match">Match Score</SelectItem>
+          <SelectItem value="salary-high">Salary (High)</SelectItem>
         </SelectContent>
       </Select>
     </div>
